@@ -1,9 +1,9 @@
-// app.js — buscador purus completo
+// app.js — buscador purus completo con navegación real
 (function () {
   'use strict';
 
   // ============================================================
-  // MOCK DATA
+  // MOCK DATA (URLs reales para navegar)
   // ============================================================
   const MOCK_CLUSTERS = {
     default: [
@@ -14,13 +14,13 @@
             title: 'Definición general',
             snippet: 'Una aproximación al término desde el plano material.',
             preview: 'El concepto se articula a partir de tres ejes: la materialidad tangible, la percepción sensorial y la relación con los planos superiores.',
-            url: 'https://es.wikipedia.org/wiki/Definición',
+            url: 'https://purusbouquetmx-hue.github.io/hub/',
           },
           {
             title: 'Etimología',
             snippet: 'Origen y evolución del concepto.',
             preview: 'Rastreamos el término desde sus raíces latinas hasta las variantes contemporáneas en los cuatro planos.',
-            url: 'https://es.wikipedia.org/wiki/Etimolog%C3%ADa',
+            url: 'https://purusbouquetmx-hue.github.io/hub/',
           },
         ],
       },
@@ -31,7 +31,7 @@
             title: 'Conceptos asociados',
             snippet: 'Términos que aparecen con frecuencia junto a tu búsqueda.',
             preview: 'Los términos que co-ocurren con mayor frecuencia en el corpus analizado.',
-            url: 'https://es.wikipedia.org/wiki/Asociaci%C3%B3n',
+            url: 'https://purusbouquetmx-hue.github.io/hub/',
           },
         ],
       },
@@ -42,7 +42,7 @@
             title: 'Fuentes consultadas',
             snippet: 'Documentos y artículos relacionados.',
             preview: 'Selección curada de fuentes primarias y secundarias.',
-            url: 'https://es.wikipedia.org/wiki/Fuente',
+            url: 'https://purusbouquetmx-hue.github.io/hub/',
           },
         ],
       },
@@ -586,12 +586,13 @@
 
     const clusters = MOCK_CLUSTERS.default;
 
+    // Navegación real: sin target="_blank", se abre en la misma pestaña
     results.innerHTML = clusters.map((c, i) => `
       <div class="cluster ${i === 0 ? 'open' : ''}" style="--i:${i}">
         <div class="cluster-header">${esc(c.title)} (${c.items.length})</div>
         <div class="cluster-body">
           ${c.items.map((it) => `
-            <a class="result-card" href="${esc(it.url)}" target="_blank" rel="noopener">
+            <a class="result-card" href="${esc(it.url)}"${it.url && it.url !== '#' ? ' target="_blank" rel="noopener"' : ''}>
               <strong>${esc(it.title)}</strong>
               <p>${esc(it.snippet)}</p>
               <div class="preview">
@@ -613,15 +614,18 @@
       });
     });
 
-    // Enganchar clics de las tarjetas para accesos rápidos
+    // Enganchar clics: si es URL real, guarda acceso rápido y deja navegar
     results.querySelectorAll('.result-card').forEach(card => {
-      card.addEventListener('click', () => {
+      card.addEventListener('click', (e) => {
         const url = card.getAttribute('href');
+        if (!url || url === '#' || url.startsWith('javascript:')) {
+          e.preventDefault();
+          return;
+        }
         const titleEl = card.querySelector('strong');
         const title = titleEl ? titleEl.textContent : '';
-        if (url && url !== '#' && !url.startsWith('javascript:')) {
-          addQuickAccess(url, title);
-        }
+        addQuickAccess(url, title);
+        // No preventDefault: el navegador sigue el href (navegación real)
       });
     });
 
