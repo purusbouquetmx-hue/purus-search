@@ -47,15 +47,36 @@ function init() {
   const positions = new Float32Array(COUNT * 3);
   const basePositions = new Float32Array(COUNT * 3);
 
+  // Colores por estrella (solo en starfield)
+  let colorsAttribute = null;
   if (isStarfield) {
-    // Starfield: distribución en un túnel de profundidad
+    const colors = new Float32Array(COUNT * 3);
+    const starColors = [
+      [0.31, 0.76, 0.97],  // celeste
+      [1.00, 1.00, 1.00],  // blanco
+      [0.70, 0.53, 1.00],  // violeta
+      [1.00, 0.85, 0.50],  // dorado tenue
+      [0.60, 0.80, 1.00],  // azul pálido
+    ];
+    for (let i = 0; i < COUNT; i++) {
+      const ix = i * 3;
+      const c = starColors[Math.floor(Math.random() * starColors.length)];
+      colors[ix]     = c[0];
+      colors[ix + 1] = c[1];
+      colors[ix + 2] = c[2];
+    }
+    colorsAttribute = new THREE.BufferAttribute(colors, 3);
+    geometry.setAttribute('color', colorsAttribute);
+  }
+
+  if (isStarfield) {
     for (let i = 0; i < COUNT; i++) {
       const ix = i * 3;
       const angle = Math.random() * Math.PI * 2;
       const radius = Math.random() * 6 + 0.5;
       positions[ix]     = Math.cos(angle) * radius;
       positions[ix + 1] = Math.sin(angle) * radius;
-      positions[ix + 2] = Math.random() * -19 + 5; // -14 a 5
+      positions[ix + 2] = Math.random() * -19 + 5;
       basePositions[ix]     = positions[ix];
       basePositions[ix + 1] = positions[ix + 1];
       basePositions[ix + 2] = positions[ix + 2];
@@ -85,10 +106,11 @@ function init() {
   const spriteTexture = new THREE.CanvasTexture(spriteCanvas);
 
   const material = new THREE.PointsMaterial({
-    color: palette.a,
+    color: isStarfield ? 0xffffff : palette.a,
+    vertexColors: isStarfield,
     size: isStarfield ? 0.035 : 0.03,
     map: spriteTexture,
-    transparent: true,                    // ← FALTABA ESTO
+    transparent: true,
     opacity: isStarfield ? 0.55 : 0.7,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -98,6 +120,51 @@ function init() {
 
   const points = new THREE.Points(geometry, material);
   scene.add(points);
+
+  // --- cúmulos galácticos (solo starfield) ---
+  let clusterPoints = null;
+  let clusterGeo = null;
+  let clusterPositions = null;
+  let clusterBasePositions = null;
+  const CLUSTER_COUNT = 1800;
+
+  if (isStarfield) {
+    clusterGeo = new THREE.BufferGeometry();
+    clusterPositions = new Float32Array(CLUSTER_COUNT * 3);
+    clusterBasePositions = new Float32Array(CLUSTER_COUNT * 3);
+
+    for (let i = 0; i < CLUSTER_COUNT; i++) {
+      const ix = i * 3;
+      const clusterIndex = i % 5;
+      const clusterAngle = (clusterIndex / 5) * Math.PI * 2;
+      const clusterRadius = 3.5;                      // antes 3 + random * 2 → fijo, más predecible
+      const clusterZ = Math.random() * -19 + 5;
+      const spread = 0.4;                             // antes 0.8 → más agrupados
+      clusterPositions[ix]     = Math.cos(clusterAngle) * clusterRadius + (Math.random() - 0.5) * spread;
+      clusterPositions[ix + 1] = Math.sin(clusterAngle) * clusterRadius + (Math.random() - 0.5) * spread;
+      clusterPositions[ix + 2] = clusterZ;
+      clusterBasePositions[ix]     = clusterPositions[ix];
+      clusterBasePositions[ix + 1] = clusterPositions[ix + 1];
+      clusterBasePositions[ix + 2] = clusterPositions[ix + 2];
+    }
+
+    clusterGeo.setAttribute('position', new THREE.BufferAttribute(clusterPositions, 3));
+
+    const clusterMat = new THREE.PointsMaterial({
+      color: 0xb388ff,
+      size: 0.12,
+      map: spriteTexture,
+      transparent: true,
+      opacity: 0.10,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+      alphaTest: 0.100,
+    });
+
+    clusterPoints = new THREE.Points(clusterGeo, clusterMat);
+    scene.add(clusterPoints);
+  }
 
   // --- anillos ---
   const ringGeo = new THREE.TorusGeometry(3.2, 0.012, 16, 220);
@@ -117,7 +184,6 @@ function init() {
   ring2.material.opacity = 0.18;
   scene.add(ring2);
 
-  // En starfield no mostramos los anillos
   if (isStarfield) {
     ring.visible = false;
     ring2.visible = false;
@@ -174,7 +240,7 @@ function init() {
   // --- animación ---
   const clock = new THREE.Clock();
   const tmpColor = new THREE.Color();
-  const BASE_SIZE = 0.03;   // ← antes 0.045, ahora más pequeñas en modo normal
+  const BASE_SIZE = 0.03;
 
   function animate() {
     const t = clock.getElapsedTime();
@@ -207,6 +273,28 @@ function init() {
         }
       }
       geometry.attributes.position.needsUpdate = true;
+
+      // --- Cúmulos galácticos: viajan un poco más lento ---
+      if (clusterPoints) {
+        const clusterSpeed = speed * 0.6;
+        const cpos = clusterGeo.attributes.position.array;
+        for (let i = 0; i < CLUSTER_COUNT; i++) {
+          const ix = i * 3;
+          cpos[ix + 2] += clusterSpeed;
+          if (cpos[ix + 2] > 5) {
+            cpos[ix + 2] = -14;
+            const clusterIndex = i % 5;
+            const clusterAngle = (clusterIndex / 5) * Math.PI * 2 + Math.random() * 0.3;
+            const clusterRadius = 3 + Math.random() * 2;
+            const spread = 0.8;
+            clusterBasePositions[ix]     = Math.cos(clusterAngle) * clusterRadius + (Math.random() - 0.5) * spread;
+            clusterBasePositions[ix + 1] = Math.sin(clusterAngle) * clusterRadius + (Math.random() - 0.5) * spread;
+            cpos[ix]     = clusterBasePositions[ix];
+            cpos[ix + 1] = clusterBasePositions[ix + 1];
+          }
+        }
+        clusterGeo.attributes.position.needsUpdate = true;
+      }
 
       material.size = 0.035 * (1 + searchPulse * 1.2);
 
