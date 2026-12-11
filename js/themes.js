@@ -18,4 +18,17 @@
       markActive();
     });
   });
+btn.addEventListener('click', () => {
+  const prevTheme = document.documentElement.getAttribute('data-theme');
+  const nextTheme = btn.dataset.plan;
+
+  document.documentElement.setAttribute('data-theme', nextTheme);
+  localStorage.setItem('purus-theme', nextTheme);
+  markActive();
+
+  // Si entra o sale de starfield, recargar para que three-bg.js se reinicie
+  if (prevTheme === 'starfield' || nextTheme === 'starfield') {
+    setTimeout(() => location.reload(), 150);
+  }
+});
 })();

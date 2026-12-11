@@ -1,9 +1,9 @@
-// app.js — buscador purus completo con navegación real
+// app.js — buscador purus completo
 (function () {
   'use strict';
 
   // ============================================================
-  // MOCK DATA (URLs reales para navegar)
+  // MOCK DATA
   // ============================================================
   const MOCK_CLUSTERS = {
     default: [
@@ -66,6 +66,10 @@
       'Entre las sombras de Umbraflora, "{q}" germina en {c1} y se enreda con {c2}. {cl} raíces temáticas se reconocen, y {top} florece con {ni} elementos.',
       '"{q}" crece en la penumbra de Umbraflora, asociado a {c1}. {cl} raíces emergen, siendo {top} la más fértil ({ni} elementos).',
     ],
+    starfield: [
+      'Entre las estrellas, "{q}" resuena en {c1} y se expande hacia {c2}. {cl} constelaciones de datos emergen, y {top} concentra {ni} señales.',
+      'En la vastedad del campo estelar, "{q}" se ancla a {c1} y traza rutas hacia {c2}. {cl} agrupaciones estelares se detectan, con {top} brillando con {ni} elementos.',
+    ],
   };
 
   const MOCK_SUGGESTIONS = [
@@ -80,7 +84,7 @@
     'plano material', 'plano onírico', 'plano thalassia', 'plano umbraflora',
     'buscador semántico', 'buscador por planos',
     'clusters', 'clustering semántico',
-    'serpapi', 'fastapi', 'three.js',
+    'serpapi', 'fastapi', 'three.js', 'starfield', 'estrellas',
   ];
 
   const PLACEHOLDERS_BY_THEME = {
@@ -88,6 +92,7 @@
     onirico:    ['busca constelaciones oníricas…', 'busca lo que sueñas…', 'busca símbolos del plano onírico…'],
     thalassia:  ['busca corrientes profundas…', 'busca ecos del mar…', 'busca lo que yace en thalassia…'],
     umbraflora: ['busca sombras que florecen…', 'busca lo oculto en umbraflora…', 'busca raíces nocturnas…'],
+    starfield:  ['busca entre las estrellas…', 'busca señales en el vacío…', 'busca constelaciones de datos…'],
   };
 
   // ============================================================
@@ -113,6 +118,7 @@
   const quickAccess       = document.getElementById('quick-access');
   const quickAccessGrid   = document.getElementById('quick-access-grid');
   const quickAccessClear  = document.getElementById('quick-access-clear');
+  const clearBtn = document.getElementById('clear-btn');
 
   if (!input || !results || !suggestions) {
     console.warn('[app] faltan elementos del DOM, abortando');
@@ -319,6 +325,51 @@
   input.addEventListener('focus', () => renderHistory());
   input.addEventListener('blur', () => setTimeout(renderHistory, 150));
   input.addEventListener('input', () => renderHistory());
+
+  // ============================================================
+  // LIMPIAR TODO
+  // ============================================================
+  function limpiarTodo() {
+    if (results && results.children.length > 0) {
+      results.style.transition = 'opacity 0.25s ease';
+      results.style.opacity = '0';
+      setTimeout(() => {
+        results.innerHTML = '';
+        results.style.opacity = '1';
+        results.style.transition = '';
+        updateClearButton();
+      }, 250);
+    } else if (results) {
+      results.innerHTML = '';
+    }
+
+    if (synthesis) synthesis.hidden = true;
+    if (filters) filters.hidden = true;
+    if (deepStatus) deepStatus.hidden = true;
+    if (filtersChips) filtersChips.innerHTML = '';
+
+    input.value = '';
+    hideSuggestions();
+    activeFilter = null;
+    if (results) results.classList.remove('filtered');
+    renderHistory();
+    updateClearButton();
+    input.focus();
+    window.purusUI?.('click');
+  }
+
+  function updateClearButton() {
+    if (!clearBtn) return;
+    const hasResults = results && results.children.length > 0;
+    const hasSynthesis = synthesis && !synthesis.hidden;
+    const hasFilters = filters && !filters.hidden;
+    const hasDeep = deepStatus && !deepStatus.hidden;
+    clearBtn.hidden = !(hasResults || hasSynthesis || hasFilters || hasDeep);
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', limpiarTodo);
+  }
 
   // ============================================================
   // ACCESOS RÁPIDOS
@@ -552,6 +603,7 @@
     `).join('');
     deepMeta.textContent = 'procesando…';
     deepStatus.hidden = false;
+    updateClearButton();
     const items = deepSteps.querySelectorAll('li');
     const durations = [420, 620, 520, 680];
     for (let i = 0; i < items.length; i++) {
@@ -586,7 +638,6 @@
 
     const clusters = MOCK_CLUSTERS.default;
 
-    // Navegación real: sin target="_blank", se abre en la misma pestaña
     results.innerHTML = clusters.map((c, i) => `
       <div class="cluster ${i === 0 ? 'open' : ''}" style="--i:${i}">
         <div class="cluster-header">${esc(c.title)} (${c.items.length})</div>
@@ -614,7 +665,6 @@
       });
     });
 
-    // Enganchar clics: si es URL real, guarda acceso rápido y deja navegar
     results.querySelectorAll('.result-card').forEach(card => {
       card.addEventListener('click', (e) => {
         const url = card.getAttribute('href');
@@ -625,13 +675,12 @@
         const titleEl = card.querySelector('strong');
         const title = titleEl ? titleEl.textContent : '';
         addQuickAccess(url, title);
-        // No preventDefault: el navegador sigue el href (navegación real)
       });
     });
 
     showSynthesis(q, clusters);
     renderFilters(clusters);
-
+    updateClearButton();
     window.dispatchEvent(new CustomEvent('purus:search'));
   }
 
@@ -812,17 +861,7 @@
 
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
       e.preventDefault();
-      input.value = '';
-      if (synthesis) synthesis.hidden = true;
-      if (filters) filters.hidden = true;
-      if (deepStatus) deepStatus.hidden = true;
-      if (results) results.innerHTML = '';
-      if (filtersChips) filtersChips.innerHTML = '';
-      activeFilter = null;
-      if (results) results.classList.remove('filtered');
-      hideSuggestions();
-      renderHistory();
-      input.focus();
+      limpiarTodo();
       return;
     }
 
@@ -836,15 +875,25 @@
         if (comboUsed) return;
         comboUsed = true;
         document.removeEventListener('keydown', onCombo, true);
-        const map = { m: 'material', o: 'onirico', t: 'thalassia', u: 'umbraflora' };
+        const map = {
+          m: 'material',
+          o: 'onirico',
+          t: 'thalassia',
+          u: 'umbraflora',
+          s: 'starfield',
+        };
         const theme = map[ev.key.toLowerCase()];
         if (theme) {
           ev.preventDefault();
+          const prevTheme = document.documentElement.getAttribute('data-theme');
           document.documentElement.setAttribute('data-theme', theme);
           try { localStorage.setItem('purus-theme', theme); } catch {}
           document.querySelectorAll('.plan-selector button').forEach((b) => {
             b.classList.toggle('active', b.dataset.plan === theme);
           });
+          if (prevTheme === 'starfield' || theme === 'starfield') {
+            setTimeout(() => location.reload(), 150);
+          }
         }
       }
       document.addEventListener('keydown', onCombo, true);

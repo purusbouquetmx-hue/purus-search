@@ -36,6 +36,14 @@
         title="Atajos de teclado"
         aria-label="Ver atajos de teclado"
       >⌨</button>
+            <button
+        id="clear-btn"
+        class="clear-btn"
+        type="button"
+        title="Limpiar resultados (Ctrl+L)"
+        aria-label="Limpiar resultados"
+        hidden
+      >✕</button>
       <button id="search-btn">🔍</button>
       <button id="deep-btn" class="deep-btn" type="button" title="Deep Search (Shift+Enter)">🧠</button>
     </div>
@@ -57,6 +65,9 @@
         <li><kbd>g</kbd> + <kbd>o</kbd> — Onírico</li>
         <li><kbd>g</kbd> + <kbd>t</kbd> — Thalassia</li>
         <li><kbd>g</kbd> + <kbd>u</kbd> — Umbraflora</li>
+        <li><kbd>g</kbd> + <kbd>u</kbd> — Umbraflora</li>
+        <li><kbd>g</kbd> + <kbd>s</kbd> — Starfield</li>
+        <li><kbd>Shift Enter</kbd> — Deep Search</li>
         <li><kbd>Shift Enter</kbd> — Deep Search</li>
       </ul>
     </div>
@@ -73,6 +84,7 @@
     <button data-plan="onirico">Onírico</button>
     <button data-plan="thalassia">Thalassia</button>
     <button data-plan="umbraflora">Umbraflora</button>
+    <button data-plan="starfield">Starfield</button>
   </div>
 
   <div id="synthesis" class="synthesis" hidden>
@@ -97,6 +109,7 @@
     <ol class="deep-steps" id="deep-steps"></ol>
   </div>
 
+  
   <div id="results" class="cascade"></div>
 
   <script src="js/themes.js"></script>

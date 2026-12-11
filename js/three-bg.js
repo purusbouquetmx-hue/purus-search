@@ -7,6 +7,7 @@ const PALETTES = {
   onirico:    { a: 0x7f5af0, b: 0xb197fc, c: 0x0f0c29 },
   thalassia:  { a: 0x1e90ff, b: 0x48cae4, c: 0x0a1628 },
   umbraflora: { a: 0x2d6a4f, b: 0x74c69d, c: 0x0d1b0d },
+  starfield:  { a: 0x4fc3f7, b: 0xb388ff, c: 0x000308 },
 };
 
 function currentTheme() {
@@ -40,25 +41,59 @@ function init() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 
   // --- partículas ---
-  const COUNT = 900;
+  const isStarfield = currentTheme() === 'starfield';
+  const COUNT = isStarfield ? 1400 : 900;
   const geometry = new THREE.BufferGeometry();
   const positions = new Float32Array(COUNT * 3);
   const basePositions = new Float32Array(COUNT * 3);
-  for (let i = 0; i < COUNT * 3; i++) {
-    const v = (Math.random() - 0.5) * 14;
-    positions[i] = v;
-    basePositions[i] = v;
+
+  if (isStarfield) {
+    // Starfield: distribución en un túnel de profundidad
+    for (let i = 0; i < COUNT; i++) {
+      const ix = i * 3;
+      const angle = Math.random() * Math.PI * 2;
+      const radius = Math.random() * 6 + 0.5;
+      positions[ix]     = Math.cos(angle) * radius;
+      positions[ix + 1] = Math.sin(angle) * radius;
+      positions[ix + 2] = Math.random() * -19 + 5; // -14 a 5
+      basePositions[ix]     = positions[ix];
+      basePositions[ix + 1] = positions[ix + 1];
+      basePositions[ix + 2] = positions[ix + 2];
+    }
+  } else {
+    for (let i = 0; i < COUNT * 3; i++) {
+      const v = (Math.random() - 0.5) * 14;
+      positions[i] = v;
+      basePositions[i] = v;
+    }
   }
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
   const palette = PALETTES[currentTheme()] || PALETTES.material;
+
+  // Textura circular para que las partículas no se vean cuadradas
+  const spriteCanvas = document.createElement('canvas');
+  spriteCanvas.width = 64;
+  spriteCanvas.height = 64;
+  const spriteCtx = spriteCanvas.getContext('2d');
+  const gradient = spriteCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(0.4, 'rgba(255,255,255,0.8)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  spriteCtx.fillStyle = gradient;
+  spriteCtx.fillRect(0, 0, 64, 64);
+  const spriteTexture = new THREE.CanvasTexture(spriteCanvas);
+
   const material = new THREE.PointsMaterial({
     color: palette.a,
-    size: 0.045,
-    transparent: true,
-    opacity: 0.9,
+    size: isStarfield ? 0.035 : 0.03,
+    map: spriteTexture,
+    transparent: true,                    // ← FALTABA ESTO
+    opacity: isStarfield ? 0.55 : 0.7,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
+    sizeAttenuation: true,
+    alphaTest: 0.01,
   });
 
   const points = new THREE.Points(geometry, material);
@@ -81,6 +116,12 @@ function init() {
   ring2.material = ringMat.clone();
   ring2.material.opacity = 0.18;
   scene.add(ring2);
+
+  // En starfield no mostramos los anillos
+  if (isStarfield) {
+    ring.visible = false;
+    ring2.visible = false;
+  }
 
   // --- estado de interacción ---
   let typingBoost = 0;
@@ -133,7 +174,7 @@ function init() {
   // --- animación ---
   const clock = new THREE.Clock();
   const tmpColor = new THREE.Color();
-  const BASE_SIZE = 0.045;
+  const BASE_SIZE = 0.03;   // ← antes 0.045, ahora más pequeñas en modo normal
 
   function animate() {
     const t = clock.getElapsedTime();
@@ -142,34 +183,68 @@ function init() {
     searchPulse *= 0.92;
 
     const pos = geometry.attributes.position.array;
-    const wobble = 0.25 + typingBoost * 0.6;
-    for (let i = 0; i < COUNT; i++) {
-      const ix = i * 3;
-      const bx = basePositions[ix];
-      const by = basePositions[ix + 1];
-      const bz = basePositions[ix + 2];
-      pos[ix]     = bx + Math.sin(t * 0.3 + by * 0.5) * wobble;
-      pos[ix + 1] = by + Math.cos(t * 0.25 + bx * 0.4) * wobble;
-      pos[ix + 2] = bz + Math.sin(t * 0.2 + bx * 0.3) * 0.15;
+
+    if (isStarfield) {
+      // --- MODO STARFIELD: las estrellas viajan hacia la cámara ---
+      const speed = 0.06 + typingBoost * 0.25 + searchPulse * 0.4;
+      for (let i = 0; i < COUNT; i++) {
+        const ix = i * 3;
+        pos[ix + 2] += speed;
+
+        const baseX = basePositions[ix];
+        const baseY = basePositions[ix + 1];
+        pos[ix]     = baseX + Math.sin(t * 0.5 + i) * 0.05;
+        pos[ix + 1] = baseY + Math.cos(t * 0.4 + i) * 0.05;
+
+        if (pos[ix + 2] > 5) {
+          pos[ix + 2] = -14;
+          const angle = Math.random() * Math.PI * 2;
+          const radius = Math.random() * 6 + 0.5;
+          basePositions[ix]     = Math.cos(angle) * radius;
+          basePositions[ix + 1] = Math.sin(angle) * radius;
+          pos[ix]     = basePositions[ix];
+          pos[ix + 1] = basePositions[ix + 1];
+        }
+      }
+      geometry.attributes.position.needsUpdate = true;
+
+      material.size = 0.035 * (1 + searchPulse * 1.2);
+
+      points.rotation.y = pointer.x * 0.1;
+      points.rotation.x = pointer.y * 0.05;
+
+    } else {
+      // --- MODO NORMAL (los otros 4 temas) ---
+      const wobble = 0.25 + typingBoost * 0.6;
+      for (let i = 0; i < COUNT; i++) {
+        const ix = i * 3;
+        const bx = basePositions[ix];
+        const by = basePositions[ix + 1];
+        const bz = basePositions[ix + 2];
+        pos[ix]     = bx + Math.sin(t * 0.3 + by * 0.5) * wobble;
+        pos[ix + 1] = by + Math.cos(t * 0.25 + bx * 0.4) * wobble;
+        pos[ix + 2] = bz + Math.sin(t * 0.2 + bx * 0.3) * 0.15;
+      }
+      geometry.attributes.position.needsUpdate = true;
+
+      material.size = BASE_SIZE * (1 + searchPulse * 1.4);
+      material.opacity = 0.7 - searchPulse * 0.35;
+
+      points.rotation.y = t * 0.04 + pointer.x * 0.15 + typingBoost * 0.8;
+      points.rotation.x = pointer.y * 0.08 + typingBoost * 0.3;
+
+      const ringScale = 1 + searchPulse * 0.45;
+      ring.scale.setScalar(ringScale);
+      ring2.scale.setScalar(1.35 * (1 + searchPulse * 0.25));
+
+      ring.material.opacity = 0.35 + searchPulse * 0.4;
+      ring2.material.opacity = 0.18 + searchPulse * 0.25;
+
+      ring.rotation.z = t * 0.15;
+      ring2.rotation.z = -t * 0.1;
     }
-    geometry.attributes.position.needsUpdate = true;
 
-    material.size = BASE_SIZE * (1 + searchPulse * 1.4);
-    material.opacity = 0.9 - searchPulse * 0.45;
-
-    points.rotation.y = t * 0.04 + pointer.x * 0.15 + typingBoost * 0.8;
-    points.rotation.x = pointer.y * 0.08 + typingBoost * 0.3;
-
-    const ringScale = 1 + searchPulse * 0.45;
-    ring.scale.setScalar(ringScale);
-    ring2.scale.setScalar(1.35 * (1 + searchPulse * 0.25));
-
-    ring.material.opacity = 0.35 + searchPulse * 0.4;
-    ring2.material.opacity = 0.18 + searchPulse * 0.25;
-
-    ring.rotation.z = t * 0.15;
-    ring2.rotation.z = -t * 0.1;
-
+    // lerp de colores (siempre)
     material.color.lerp(tmpColor.copy(targetA), 0.03);
     ring.material.color.lerp(tmpColor.copy(targetB), 0.03);
     ring2.material.color.lerp(tmpColor.copy(targetB), 0.03);
@@ -183,7 +258,7 @@ function init() {
   animate();
 }
 
-// 3) Ahora sí: arranca al final del archivo
+// 3) Arranca al final del archivo
 const canvas = document.getElementById('bg-canvas');
 if (!canvas) {
   console.warn('[three-bg] no hay #bg-canvas, abortando');
