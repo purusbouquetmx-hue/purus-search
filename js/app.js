@@ -125,30 +125,6 @@
     return;
   }
 
-  // ============================================================
-  // BACKEND (opcional). Define window.PURUS_API en index.html, p. ej.
-  //   <script>window.PURUS_API = 'https://tu-backend.onrender.com';</script>
-  // Si no está definido o el backend falla, se usan los datos mock.
-  // ============================================================
-  const API_BASE = (window.PURUS_API || '').replace(/\/$/, '');
-  let lastClusters = MOCK_CLUSTERS.default;
-
-  async function apiGet(path, params, timeoutMs = 8000) {
-    if (!API_BASE) return null;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-    try {
-      const url = API_BASE + path + '?' + new URLSearchParams(params);
-      const res = await fetch(url, { signal: ctrl.signal });
-      if (!res.ok) return null;
-      return await res.json();
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
   let activeIndex = -1;
   let currentSuggestions = [];
   let activeFilter = null;
@@ -515,13 +491,13 @@
     });
   }
 
-  async function showSynthesis(query, clusters, serverText) {
+  async function showSynthesis(query, clusters) {
     if (!synthesis) return;
     synthesis.hidden = false;
     synthesisText.innerHTML = '';
     synthesisSources.innerHTML = '';
     synthesisMeta.textContent = '';
-    const text = serverText || buildSynthesisText(query, clusters);
+    const text = buildSynthesisText(query, clusters);
     const totalItems = clusters.reduce((acc, c) => acc + c.items.length, 0);
     synthesisMeta.textContent = `${totalItems} fuentes · ${clusters.length} agrupaciones · ${currentTheme()}`;
     clusters.forEach((c, i) => {
@@ -605,8 +581,6 @@
     'Sintetizando respuesta',
   ];
 
-  let deepMode = false;
-
   async function runDeepSearch(query) {
     if (deepRunning) return;
     const q = String(query || '').trim();
@@ -643,9 +617,7 @@
     deepMeta.textContent = 'listo';
     await sleep(180);
     deepStatus.hidden = true;
-    deepMode = true;
-    await ejecutarBusqueda(q);
-    deepMode = false;
+    ejecutarBusqueda(q);
     deepRunning = false;
     if (deepBtn) {
       deepBtn.disabled = false;
@@ -656,7 +628,7 @@
   // ============================================================
   // EJECUTAR BÚSQUEDA
   // ============================================================
-  async function ejecutarBusqueda(query) {
+  function ejecutarBusqueda(query) {
     const q = (query || input.value || '').trim();
     if (!q) return;
 
@@ -664,17 +636,7 @@
     input.value = q;
     addToHistory(q);
 
-    // backend → si no responde, mock
-    const data = await apiGet('/api/search', {
-      q,
-      theme: currentTheme(),
-      deep: String(deepMode),
-    });
-    const clusters = (data && Array.isArray(data.clusters) && data.clusters.length)
-      ? data.clusters
-      : MOCK_CLUSTERS.default;
-    const serverText = data && data.synthesis ? data.synthesis : null;
-    lastClusters = clusters;
+    const clusters = MOCK_CLUSTERS.default;
 
     results.innerHTML = clusters.map((c, i) => `
       <div class="cluster ${i === 0 ? 'open' : ''}" style="--i:${i}">
@@ -716,7 +678,7 @@
       });
     });
 
-    showSynthesis(q, clusters, serverText);
+    showSynthesis(q, clusters);
     renderFilters(clusters);
     updateClearButton();
     window.dispatchEvent(new CustomEvent('purus:search'));
@@ -725,16 +687,13 @@
   // ============================================================
   // EVENTOS
   // ============================================================
-  const onInput = debounce(async () => {
+  const onInput = debounce(() => {
     const q = input.value.trim();
     if (q.length < 2) {
       hideSuggestions();
       return;
     }
-    const data = await apiGet('/api/suggest', { q }, 2500);
-    // descarta respuestas viejas si el usuario ya siguió escribiendo
-    if (input.value.trim() !== q) return;
-    const items = data && Array.isArray(data.suggestions) ? data.suggestions : buscarSugerencias(q);
+    const items = buscarSugerencias(q);
     renderSuggestions(items, q);
   }, 200);
 
@@ -840,7 +799,7 @@
   const synthesisThemeObserver = new MutationObserver(() => {
     if (synthesis && !synthesis.hidden) {
       const q = input.value.trim();
-      if (q) showSynthesis(q, lastClusters);
+      if (q) showSynthesis(q, MOCK_CLUSTERS.default);
     }
   });
   synthesisThemeObserver.observe(document.documentElement, {
@@ -944,6 +903,50 @@
           document.removeEventListener('keydown', onCombo, true);
         }
       }, 1200);
+    }
+  });
+
+    // ============================================================
+  // MODAL ACERCA DE
+  // ============================================================
+  const aboutBtn     = document.getElementById('about-btn');
+  const aboutOverlay = document.getElementById('about-overlay');
+  const aboutClose   = document.getElementById('about-close');
+
+  function openAbout() {
+    if (aboutOverlay) {
+      aboutOverlay.hidden = false;
+      document.body.style.overflow = 'hidden';
+    }
+  }
+
+  function closeAbout() {
+    if (aboutOverlay) {
+      aboutOverlay.hidden = true;
+      document.body.style.overflow = '';
+    }
+  }
+
+  if (aboutBtn) {
+    aboutBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openAbout();
+    });
+  }
+
+  if (aboutClose) {
+    aboutClose.addEventListener('click', closeAbout);
+  }
+
+  if (aboutOverlay) {
+    aboutOverlay.addEventListener('click', (e) => {
+      if (e.target === aboutOverlay) closeAbout();
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && aboutOverlay && !aboutOverlay.hidden) {
+      closeAbout();
     }
   });
 
