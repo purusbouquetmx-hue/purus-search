@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>purus — buscador semántico</title>
-  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/base.css?v=2" />
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg" />
@@ -36,7 +36,7 @@
         title="Atajos de teclado"
         aria-label="Ver atajos de teclado"
       >⌨</button>
-            <button
+      <button
         id="clear-btn"
         class="clear-btn"
         type="button"
@@ -44,6 +44,13 @@
         aria-label="Limpiar resultados"
         hidden
       >✕</button>
+      <button
+        id="about-btn"
+        class="about-btn"
+        type="button"
+        title="Acerca de purus"
+        aria-label="Acerca de purus"
+      >ℹ️</button>
       <button id="search-btn">🔍</button>
       <button id="deep-btn" class="deep-btn" type="button" title="Deep Search (Shift+Enter)">🧠</button>
     </div>
@@ -65,9 +72,7 @@
         <li><kbd>g</kbd> + <kbd>o</kbd> — Onírico</li>
         <li><kbd>g</kbd> + <kbd>t</kbd> — Thalassia</li>
         <li><kbd>g</kbd> + <kbd>u</kbd> — Umbraflora</li>
-        <li><kbd>g</kbd> + <kbd>u</kbd> — Umbraflora</li>
         <li><kbd>g</kbd> + <kbd>s</kbd> — Starfield</li>
-        <li><kbd>Shift Enter</kbd> — Deep Search</li>
         <li><kbd>Shift Enter</kbd> — Deep Search</li>
       </ul>
     </div>
@@ -109,54 +114,94 @@
     <ol class="deep-steps" id="deep-steps"></ol>
   </div>
 
-  
   <div id="results" class="cascade"></div>
-	 <script>
+
+  <!-- Modal "acerca de" (al final del body, antes de los scripts) -->
+  <div id="about-overlay" class="about-overlay" hidden>
+    <div class="about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title">
+      <button id="about-close" class="about-close" type="button" aria-label="Cerrar">✕</button>
+
+      <header class="about-header">
+        <span class="about-badge">acerca de</span>
+        <h1 id="about-title">purus</h1>
+        <p class="about-tagline">un buscador semántico con planos, síntesis y starfield.</p>
+      </header>
+
+      <section class="about-section">
+        <h2>¿Qué es purus?</h2>
+        <p>
+          purus es un buscador experimental que agrupa resultados en <strong>clusters temáticos</strong>
+          y genera una <strong>síntesis</strong> en lenguaje natural, adaptada a uno de sus cinco planos
+          visuales: Material, Onírico, Thalassia, Umbraflora y Starfield.
+        </p>
+        <p>
+          La idea es simple: en lugar de una lista plana de enlaces, purus te da una
+          <strong>lectura curada</strong> de lo que encuentra, con fuentes agrupadas y un resumen
+          que puedes escanear en segundos.
+        </p>
+      </section>
+
+      <section class="about-section">
+        <h2>Cómo funciona</h2>
+        <ol>
+          <li><strong>Escribes una consulta</strong> (o eliges una sugerencia).</li>
+          <li>El backend consulta un proveedor de búsqueda y <strong>agrupa</strong> los resultados por términos frecuentes.</li>
+          <li>Se genera una <strong>síntesis</strong> con plantillas adaptadas al plano activo.</li>
+          <li>La cascada muestra los clusters, con <strong>filtros</strong>, <strong>vista previa</strong> y <strong>accesos rápidos</strong>.</li>
+          <li>El <strong>deep search</strong> simula un proceso de análisis en 4 pasos antes de mostrar resultados.</li>
+        </ol>
+      </section>
+
+      <section class="about-section">
+        <h2>Planos</h2>
+        <ul class="about-plans">
+          <li><span class="plan-dot" data-plan="material"></span><strong>Material</strong> — lo tangible, lo dorado, lo que se puede tocar.</li>
+          <li><span class="plan-dot" data-plan="onirico"></span><strong>Onírico</strong> — lo simbólico, lo violeta, lo que sueña.</li>
+          <li><span class="plan-dot" data-plan="thalassia"></span><strong>Thalassia</strong> — lo profundo, lo azul, lo que fluye.</li>
+          <li><span class="plan-dot" data-plan="umbraflora"></span><strong>Umbraflora</strong> — lo oculto, lo verde, lo que germina.</li>
+          <li><span class="plan-dot" data-plan="starfield"></span><strong>Starfield</strong> — lo vasto, lo celeste, lo que viaja.</li>
+        </ul>
+      </section>
+
+      <section class="about-section">
+        <h2>Tecnología</h2>
+        <ul class="about-tech">
+          <li><strong>Frontend</strong>: HTML, CSS y JavaScript vanilla. Sin frameworks.</li>
+          <li><strong>3D</strong>: <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> para el fondo reactivo por tema.</li>
+          <li><strong>Backend</strong>: <a href="https://fastapi.tiangolo.com" target="_blank" rel="noopener">FastAPI</a> en <a href="https://render.com" target="_blank" rel="noopener">Render</a>.</li>
+          <li><strong>Búsqueda</strong>: SerpAPI (o mock si no hay clave).</li>
+          <li><strong>Clustering</strong>: por términos frecuentes, sin dependencias pesadas.</li>
+          <li><strong>Audio</strong>: sintetizado con Web Audio API.</li>
+        </ul>
+      </section>
+
+      <section class="about-section">
+        <h2>Atajos</h2>
+        <p>Pulsa <kbd>⌨</kbd> en la barra para ver la lista completa. Los más útiles:</p>
+        <ul class="about-shortcuts">
+          <li><kbd>/</kbd> o <kbd>Ctrl K</kbd> — enfocar la barra</li>
+          <li><kbd>Ctrl L</kbd> — limpiar búsqueda</li>
+          <li><kbd>Shift Enter</kbd> — deep search</li>
+          <li><kbd>g</kbd> + <kbd>m/o/t/u/s</kbd> — cambiar de plano</li>
+        </ul>
+      </section>
+
+      <footer class="about-footer">
+        <p>
+          proyecto personal · <a href="https://github.com/purusbouquetmx-hue/purus-search" target="_blank" rel="noopener">código en GitHub</a> ·
+          hecho con curiosidad
+        </p>
+      </footer>
+    </div>
+  </div>
+
+  <script>
     window.PURUS_API = 'https://purus-api.onrender.com';
   </script>
-
   <script src="js/themes.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/app.js?v=3"></script>
-  <script type="module" src="js/three-bg.js"></script>
+  <script type="module" src="js/three-bg.js?v=99"></script>
 
-<!-- Code injected by live-server -->
-<script>
-	// <![CDATA[  <-- For SVG support
-	if ('WebSocket' in window) {
-		(function () {
-			function refreshCSS() {
-				var sheets = [].slice.call(document.getElementsByTagName("link"));
-				var head = document.getElementsByTagName("head")[0];
-				for (var i = 0; i < sheets.length; ++i) {
-					var elem = sheets[i];
-					var parent = elem.parentElement || head;
-					parent.removeChild(elem);
-					var rel = elem.rel;
-					if (elem.href && typeof rel != "string" || rel.length == 0 || rel.toLowerCase() == "stylesheet") {
-						var url = elem.href.replace(/(&|\?)_cacheOverride=\d+/, '');
-						elem.href = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_cacheOverride=' + (new Date().valueOf());
-					}
-					parent.appendChild(elem);
-				}
-			}
-			var protocol = window.location.protocol === 'http:' ? 'ws://' : 'wss://';
-			var address = protocol + window.location.host + window.location.pathname + '/ws';
-			var socket = new WebSocket(address);
-			socket.onmessage = function (msg) {
-				if (msg.data == 'reload') window.location.reload();
-				else if (msg.data == 'refreshcss') refreshCSS();
-			};
-			if (sessionStorage && !sessionStorage.getItem('IsThisFirstTime_Log_From_LiveServer')) {
-				console.log('Live reload enabled.');
-				sessionStorage.setItem('IsThisFirstTime_Log_From_LiveServer', true);
-			}
-		})();
-	}
-	else {
-		console.error('Upgrade your browser. This Browser is NOT supported WebSocket for Live-Reloading.');
-	}
-	// ]]>
-</script>
 </body>
 </html>
