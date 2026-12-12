@@ -125,6 +125,30 @@
     return;
   }
 
+  // ============================================================
+  // BACKEND (opcional). Define window.PURUS_API en index.html, p. ej.
+  //   <script>window.PURUS_API = 'https://tu-backend.onrender.com';</script>
+  // Si no está definido o el backend falla, se usan los datos mock.
+  // ============================================================
+  const API_BASE = (window.PURUS_API || '').replace(/\/$/, '');
+  let lastClusters = MOCK_CLUSTERS.default;
+
+  async function apiGet(path, params, timeoutMs = 8000) {
+    if (!API_BASE) return null;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const url = API_BASE + path + '?' + new URLSearchParams(params);
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   let activeIndex = -1;
   let currentSuggestions = [];
   let activeFilter = null;
@@ -491,13 +515,13 @@
     });
   }
 
-  async function showSynthesis(query, clusters) {
+  async function showSynthesis(query, clusters, serverText) {
     if (!synthesis) return;
     synthesis.hidden = false;
     synthesisText.innerHTML = '';
     synthesisSources.innerHTML = '';
     synthesisMeta.textContent = '';
-    const text = buildSynthesisText(query, clusters);
+    const text = serverText || buildSynthesisText(query, clusters);
     const totalItems = clusters.reduce((acc, c) => acc + c.items.length, 0);
     synthesisMeta.textContent = `${totalItems} fuentes · ${clusters.length} agrupaciones · ${currentTheme()}`;
     clusters.forEach((c, i) => {
@@ -581,6 +605,8 @@
     'Sintetizando respuesta',
   ];
 
+  let deepMode = false;
+
   async function runDeepSearch(query) {
     if (deepRunning) return;
     const q = String(query || '').trim();
@@ -617,7 +643,9 @@
     deepMeta.textContent = 'listo';
     await sleep(180);
     deepStatus.hidden = true;
-    ejecutarBusqueda(q);
+    deepMode = true;
+    await ejecutarBusqueda(q);
+    deepMode = false;
     deepRunning = false;
     if (deepBtn) {
       deepBtn.disabled = false;
@@ -628,7 +656,7 @@
   // ============================================================
   // EJECUTAR BÚSQUEDA
   // ============================================================
-  function ejecutarBusqueda(query) {
+  async function ejecutarBusqueda(query) {
     const q = (query || input.value || '').trim();
     if (!q) return;
 
@@ -636,7 +664,17 @@
     input.value = q;
     addToHistory(q);
 
-    const clusters = MOCK_CLUSTERS.default;
+    // backend → si no responde, mock
+    const data = await apiGet('/api/search', {
+      q,
+      theme: currentTheme(),
+      deep: String(deepMode),
+    });
+    const clusters = (data && Array.isArray(data.clusters) && data.clusters.length)
+      ? data.clusters
+      : MOCK_CLUSTERS.default;
+    const serverText = data && data.synthesis ? data.synthesis : null;
+    lastClusters = clusters;
 
     results.innerHTML = clusters.map((c, i) => `
       <div class="cluster ${i === 0 ? 'open' : ''}" style="--i:${i}">
@@ -678,7 +716,7 @@
       });
     });
 
-    showSynthesis(q, clusters);
+    showSynthesis(q, clusters, serverText);
     renderFilters(clusters);
     updateClearButton();
     window.dispatchEvent(new CustomEvent('purus:search'));
@@ -687,13 +725,16 @@
   // ============================================================
   // EVENTOS
   // ============================================================
-  const onInput = debounce(() => {
+  const onInput = debounce(async () => {
     const q = input.value.trim();
     if (q.length < 2) {
       hideSuggestions();
       return;
     }
-    const items = buscarSugerencias(q);
+    const data = await apiGet('/api/suggest', { q }, 2500);
+    // descarta respuestas viejas si el usuario ya siguió escribiendo
+    if (input.value.trim() !== q) return;
+    const items = data && Array.isArray(data.suggestions) ? data.suggestions : buscarSugerencias(q);
     renderSuggestions(items, q);
   }, 200);
 
@@ -799,7 +840,7 @@
   const synthesisThemeObserver = new MutationObserver(() => {
     if (synthesis && !synthesis.hidden) {
       const q = input.value.trim();
-      if (q) showSynthesis(q, MOCK_CLUSTERS.default);
+      if (q) showSynthesis(q, lastClusters);
     }
   });
   synthesisThemeObserver.observe(document.documentElement, {
