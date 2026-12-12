@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: purus-api
+    runtime: docker
+    rootDir: backend
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: SERPAPI_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: https://purusbouquetmx-hue.github.io
